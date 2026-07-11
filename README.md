@@ -175,6 +175,33 @@ The Redis URL follows the standard `redis://[user:pass@]host:port/db` format. Le
 
 ---
 
+## DX Cluster Relay (optional data source)
+
+By default the Worker is a pure signal relay — it produces no data of its own. The
+DX cluster relay is a **deliberate exception**: when enabled, the Worker opens one
+outbound connection to an upstream DX cluster API feed
+([int2001/dxclusterapi](https://github.com/int2001/dxclusterapi), Socket.IO/Engine.IO v4)
+and republishes every live spot to the `dxspots` topic. Wavelog's Bandmap subscribes
+to that topic and renders spots in real time instead of polling `dxcluster/spots`
+every 30 s. Per-user data (worked/confirmed status) is **not** part of this feed — the
+browser still fetches that slice from PHP on demand.
+
+```
+dxcache (Socket.IO) ──'spot'──▶ Worker: dxcluster module ──publish('dxspots')──▶ all browsers
+```
+
+Enable it in `config.yaml`:
+
+```yaml
+dxcluster_enabled: true
+dxcache_ws_url: "https://dxc.hamdata.app/dxcache"   # dxcache base URL
+```
+
+The module registers the `dxspots` topic itself (and re-registers periodically),
+reconnects with backoff, and answers the Engine.IO keepalive pings. In **cluster
+mode** enable it on exactly **one** node — Redis fans the spots out to every node's
+browsers, so multiple upstream connections would only duplicate them.
+
 ## PHP Integration
 
 ### Config: `application/config/worker.php`

@@ -16,6 +16,7 @@ import (
 	"github.com/wavelog/wavelog_worker/internal/auth"
 	"github.com/wavelog/wavelog_worker/internal/cluster"
 	"github.com/wavelog/wavelog_worker/internal/config"
+	"github.com/wavelog/wavelog_worker/internal/dxcluster"
 	"github.com/wavelog/wavelog_worker/internal/registry"
 	"github.com/wavelog/wavelog_worker/internal/sub"
 	"github.com/wavelog/wavelog_worker/internal/ws"
@@ -64,6 +65,26 @@ func main() {
 	// Reserve the live-status topic ourselves so the Debug page can subscribe to
 	// it without any PHP round-trip.
 	reg.Register(ws.StatusTopic, registry.TopicMeta{RequireToken: true})
+
+	// Optional DX cluster relay: connect to an upstream spot feed and publish
+	// live spots to the "dxspots" topic. Off by default; when off, nothing here
+	// runs and the browser keeps its existing HTTP polling.
+	dxCtx, dxCancel := context.WithCancel(context.Background())
+	defer dxCancel()
+	if cfg.DXClusterEnabled {
+		if cfg.DXCacheWSURL == "" {
+			log.Printf("dxcluster: enabled but dxcache_ws_url is empty — module not started")
+		} else {
+			// In cluster mode the nodes elect a single leader via Redis to hold
+			// the upstream connection (with automatic failover); standalone nodes
+			// always lead. All nodes can therefore share the same config.
+			var elector dxcluster.Elector = dxcluster.AlwaysLeader{}
+			if rp != nil {
+				elector = dxcluster.NewRedisElector(rp.Client())
+			}
+			go dxcluster.Run(dxCtx, cfg.DXCacheWSURL, pub, reg, elector)
+		}
+	}
 
 	authBr := auth.NewBridge(reg, cfg.WorkerSecret)
 	wsHdlr := ws.NewHandler(authBr, subMgr, reg, pub, version, time.Now())

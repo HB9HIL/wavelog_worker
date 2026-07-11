@@ -29,3 +29,13 @@ worker_secret: ""
 # accumulating in memory. Go duration format (e.g. "24h", "12h", "90m").
 # Omit or leave empty for the default of 24h.
 # topic_ttl: "24h"
+
+# Optional: DX cluster relay. Connects to an upstream DX cluster API feed
+# (github.com/int2001/dxclusterapi, Socket.IO) and republishes live spots to the
+# "dxspots" topic, so the Bandmap receives spots in real time instead of polling.
+# Off by default. In cluster mode every node may share this same config: the nodes
+# elect a single leader via Redis to hold the one upstream connection, and another
+# node automatically takes over if the leader dies (failover within ~12s). Wavelog
+# detects whether the relay is active by querying the worker (registered topic).
+# dxcluster_enabled: true
+# dxcache_ws_url: "https://dxc.hamdata.app/dxcache"  # dxcache base URL (same host you use for HTTP spots)

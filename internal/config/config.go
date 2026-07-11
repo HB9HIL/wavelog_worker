@@ -9,12 +9,19 @@ import (
 )
 
 type Config struct {
-	WSBind       string `yaml:"ws_bind"`       // optional, empty = all interfaces
+	WSBind       string `yaml:"ws_bind"` // optional, empty = all interfaces
 	WSPort       int    `yaml:"ws_port"`
 	InternalBind string `yaml:"internal_bind"` // optional, empty = all interfaces
 	InternalPort int    `yaml:"internal_port"`
 	WorkerSecret string `yaml:"worker_secret"`
 	RedisURL     string `yaml:"redis_url"` // optional, empty = single-instance mode
+
+	// DXCluster relays an upstream DX cluster API feed to the "dxspots" topic.
+	// Disabled by default. In cluster mode all nodes may share this config — they
+	// elect a single leader via Redis to hold the one upstream connection, with
+	// automatic failover.
+	DXClusterEnabled bool   `yaml:"dxcluster_enabled"` // optional, empty/false = module off
+	DXCacheWSURL     string `yaml:"dxcache_ws_url"`    // dxcache base URL, e.g. https://dxc.hamdata.app/dxcache
 
 	// TopicTTL is the parsed idle window after which a registered topic expires.
 	// Zero means "unset" — the caller keeps registry.DefaultTTL (24h).
